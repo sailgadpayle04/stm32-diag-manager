@@ -1,0 +1,26 @@
+# Build output
+firmware/build/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+
+# STM32CubeIDE build output and per-user workspace state
+# (.project, .cproject and .settings/ ARE committed)
+.metadata/
+Debug/
+Release/
+*.launch
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store

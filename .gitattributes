@@ -1,0 +1,3 @@
+# Normalise line endings in the repo; checkout uses the platform default
+* text=auto
+*.bat eol=crlf
