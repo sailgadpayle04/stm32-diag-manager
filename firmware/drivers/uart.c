@@ -1,5 +1,5 @@
 /*
- * Polling USART driver (RM0390 chapter 25).
+ * Low-level USART driver (RM0390 chapter 25).
  *
  * Baud rate, oversampling by 16 (OVER8 = 0):
  *
@@ -15,9 +15,6 @@
  */
 
 #include "uart.h"
-
-/* Only one UART is in use for now; per-instance stats come later. */
-static uart_err_stats_t s_err;
 
 uint32_t uart_init(USART_TypeDef *u, uint32_t pclk_hz, uint32_t baud)
 {
@@ -61,41 +58,4 @@ void uart_flush(USART_TypeDef *u)
        Needed before a reset or before disabling the USART. */
     while ((u->SR & USART_SR_TC) == 0U) {
     }
-}
-
-uart_rx_status_t uart_try_getc(USART_TypeDef *u, char *out)
-{
-    uint32_t sr = u->SR;
-
-    if ((sr & (USART_SR_RXNE | USART_SR_ORE)) == 0U) {
-        return UART_RX_NONE;
-    }
-
-    /* Reading SR then DR clears RXNE and the error flags ORE/NF/FE/PE. */
-    uint8_t data = (uint8_t)u->DR;
-
-    if (sr & USART_SR_ORE) { s_err.overrun++; }
-    if (sr & USART_SR_FE)  { s_err.framing++; }
-    if (sr & USART_SR_NE)  { s_err.noise++;   }
-    if (sr & USART_SR_PE)  { s_err.parity++;  }
-
-    if ((sr & USART_SR_RXNE) == 0U) {
-        return UART_RX_NONE;        /* overrun flagged, no new byte */
-    }
-
-    *out = (char)data;
-    return (sr & (USART_SR_FE | USART_SR_NE | USART_SR_PE)) ? UART_RX_ERROR : UART_RX_OK;
-}
-
-char uart_getc_blocking(USART_TypeDef *u)
-{
-    char c;
-    while (uart_try_getc(u, &c) != UART_RX_OK) {
-    }
-    return c;
-}
-
-const uart_err_stats_t *uart_err_stats(void)
-{
-    return &s_err;
 }

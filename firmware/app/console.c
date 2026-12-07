@@ -2,9 +2,10 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "board.h"
-#include "uart.h"
+#include "serial.h"
 
 #define ASCII_CTRL_C    0x03
 #define ASCII_BS        0x08
@@ -14,26 +15,26 @@
 static char     s_line[CONSOLE_LINE_MAX + 1U];
 static size_t   s_len;
 static char     s_prev;
-static uint32_t s_actual_baud;
 
 void console_init(uint32_t baud)
 {
-    s_actual_baud = board_vcp_init(baud);
+    board_vcp_hw_init();
+    serial_init(baud, SERIAL_MODE_DMA);
 }
 
 uint32_t console_actual_baud(void)
 {
-    return s_actual_baud;
+    return serial_actual_baud();
 }
 
 void console_write(const char *buf, size_t len)
 {
-    uart_write(BOARD_VCP_UART, buf, len);
+    serial_write(buf, len);
 }
 
 void console_puts(const char *s)
 {
-    uart_puts(BOARD_VCP_UART, s);
+    serial_write(s, strlen(s));
 }
 
 void console_printf(const char *fmt, ...)
@@ -58,7 +59,7 @@ bool console_poll_line(const char **line)
 {
     char c;
 
-    while (uart_try_getc(BOARD_VCP_UART, &c) == UART_RX_OK) {
+    while (serial_getc(&c)) {
         char prev = s_prev;
         s_prev = c;
 
@@ -93,9 +94,9 @@ bool console_poll_line(const char **line)
         if (c >= 0x20 && c <= 0x7E) {
             if (s_len < CONSOLE_LINE_MAX) {
                 s_line[s_len++] = c;
-                uart_putc(BOARD_VCP_UART, c);   /* echo */
+                console_write(&c, 1U);          /* echo */
             } else {
-                uart_putc(BOARD_VCP_UART, ASCII_BEL);
+                console_write("\a", 1U);           /* bell: line full */
             }
         }
         /* other control characters and escape sequences are ignored */

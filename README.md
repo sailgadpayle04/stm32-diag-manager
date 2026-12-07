@@ -20,7 +20,7 @@ data shown later is generated in firmware and labelled as simulated.
 |---|---|---|
 | 1 | Startup, linker script, RCC 180 MHz, GPIO, SysTick, debounced button | verified on hardware |
 | 2 | Polling USART2 driver, console line editor | verified on hardware (line-editing/overrun tests open) |
-| 3 | NVIC, RX interrupt, ring buffer, DMA | – |
+| 3 | NVIC, IRQ + DMA serial transport, lock-free ring buffers | verified on hardware |
 | 4 | Command parser / dispatcher | – |
 | 5 | Diagnostic services (GPIO, timers, uptime, logging, faults) | – |
 | 6 | Memory & performance monitoring, HardFault diagnostics | – |
@@ -32,14 +32,15 @@ data shown later is generated in firmware and labelled as simulated.
 ```
 firmware/
   app/        main loop, console
-  bsp/        Nucleo-F446RE pin mapping, LED/button/VCP
-  drivers/    register-level drivers: rcc, gpio, systick, uart
+  bsp/        Nucleo-F446RE pin mapping, LED/button/VCP, DMA mapping
+  comm/       communication layer: ring buffer, serial (poll/irq/dma)
+  drivers/    register-level drivers: rcc, gpio, systick, uart, nvic, dma
   startup/    vector table + Reset_Handler (C), newlib _sbrk
   cmsis/      CMSIS core + STM32F4 device headers
   STM32F446RETX_FLASH.ld
   .project / .cproject   STM32CubeIDE project (Debug + Release)
   Makefile               same build from the command line / CI
-tools/        Python host scripts
+tools/        Python host scripts (serial terminal, stress test)
 docs/         module notes, register tables, build guide, test log
 ```
 
@@ -63,11 +64,11 @@ python tools/serial_term.py COM5
 ```
 
 ```
-STM32 DEVICE MANAGER v0.2.0
+STM32 DEVICE MANAGER v0.3.0
 Build: Dec  7 2026 10:15:02
 Reset cause: reset pin (RCC_CSR flags 0x04000000)
 SYSCLK 180000000 Hz (PLL), PCLK1 45000000 Hz, PCLK2 90000000 Hz
-Console 115200 baud requested, 115089 actual
+Console 115200 baud requested, 115089 actual, transport dma
 STM32>
 ```
 
@@ -78,4 +79,5 @@ and the STM32CubeIDE import steps.
 
 - [Module 1: hardware initialization](docs/01-hardware-init.md)
 - [Module 2: UART polling driver](docs/02-uart-polling.md)
+- [Module 3: interrupts, ring buffers and DMA](docs/03-interrupts-dma.md)
 - [Test log](docs/test-log.md)

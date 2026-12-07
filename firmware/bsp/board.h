@@ -8,6 +8,8 @@
  *   B1   (blue user button) PC13 active low, external pull-up on board
  *   VCP  TX                PA2   USART2_TX  AF7
  *   VCP  RX                PA3   USART2_RX  AF7
+ *   VCP  DMA               DMA1 Stream5 (RX) / Stream6 (TX), channel 4
+ *                          (RM0390 table 28, DMA1 request mapping)
  */
 
 #include <stdbool.h>
@@ -25,6 +27,16 @@
 #define BOARD_VCP_TX_PIN    2U
 #define BOARD_VCP_RX_PIN    3U
 #define BOARD_VCP_AF        7U
+#define BOARD_VCP_IRQn      USART2_IRQn
+
+#define BOARD_VCP_DMA               DMA1
+#define BOARD_VCP_DMA_CHANNEL       4U
+#define BOARD_VCP_DMA_RX_STREAM     DMA1_Stream5
+#define BOARD_VCP_DMA_RX_STREAM_NUM 5U
+#define BOARD_VCP_DMA_RX_IRQn       DMA1_Stream5_IRQn
+#define BOARD_VCP_DMA_TX_STREAM     DMA1_Stream6
+#define BOARD_VCP_DMA_TX_STREAM_NUM 6U
+#define BOARD_VCP_DMA_TX_IRQn       DMA1_Stream6_IRQn
 
 #define BOARD_BTN_DEBOUNCE_MS  20U
 
@@ -39,7 +51,8 @@ void board_button_poll(uint32_t now_ms);
 bool board_button_take_press(void);
 bool board_button_is_pressed(void);
 
-/* Returns the baud rate actually achieved by the BRR divider. */
-uint32_t board_vcp_init(uint32_t baud);
+/* Pins, USART2 clock and DMA1 clock. The USART itself is configured by
+   comm/serial.c. */
+void board_vcp_hw_init(void);
 
 #endif /* BOARD_H */

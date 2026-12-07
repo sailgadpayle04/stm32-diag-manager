@@ -1,7 +1,5 @@
 #include "board.h"
 #include "gpio.h"
-#include "rcc.h"
-#include "uart.h"
 
 /* ---- LED ---------------------------------------------------------------- */
 
@@ -105,7 +103,7 @@ bool board_button_is_pressed(void)
 
 /* ---- Virtual COM port (USART2 -> ST-LINK) -------------------------------- */
 
-uint32_t board_vcp_init(uint32_t baud)
+void board_vcp_hw_init(void)
 {
     gpio_clock_enable(BOARD_VCP_PORT);
 
@@ -121,8 +119,8 @@ uint32_t board_vcp_init(uint32_t baud)
 
     RCC->APB1ENR |= RCC_APB1ENR_USART2EN;
     (void)RCC->APB1ENR;
-
-    return uart_init(BOARD_VCP_UART, rcc_get_pclk1(), baud);
+    RCC->AHB1ENR |= RCC_AHB1ENR_DMA1EN;
+    (void)RCC->AHB1ENR;
 }
 
 /* ---- Board init ----------------------------------------------------------- */

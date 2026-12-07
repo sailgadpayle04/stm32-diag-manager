@@ -25,13 +25,19 @@ SRCS := \
 	drivers/gpio.c \
 	drivers/systick.c \
 	drivers/uart.c \
+	drivers/nvic.c \
+	drivers/dma.c \
 	bsp/board.c \
+	comm/ringbuf.c \
+	comm/serial.c \
 	app/console.c \
+	app/selftest.c \
 	app/main.c
 
 INCS := \
 	-Iapp \
 	-Ibsp \
+	-Icomm \
 	-Idrivers \
 	-Icmsis/core/Include \
 	-Icmsis/device/Include

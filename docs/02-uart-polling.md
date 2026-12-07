@@ -4,6 +4,11 @@ Goal: two-way text communication between the PC and the STM32 over the
 ST-LINK virtual COM port, using a register-level USART driver with no
 interrupts yet.
 
+> **Note:** Module 3 moved receive handling and the error counters into
+> `comm/serial.c` (the `uart errors` command is now `serial`). Polling is still
+> available as `serial mode poll`. This page describes the Module 2 design.
+> See the git history for the original code.
+
 Files: `drivers/uart.c`, `bsp/board.c` (`board_vcp_init`), `app/console.c`,
 `app/main.c`, `tools/serial_term.py`
 

@@ -27,8 +27,20 @@ Toolchain: GNU Tools for STM32 14.3.rel1 (STM32CubeIDE 2.2.0), STM32CubeProgramm
 | | Line editing (BS, Ctrl-C, overflow) | as documented | | |
 | | Overrun with 5 ms loop delay | counter increments | | |
 
+## Module 3: interrupts, ring buffers, DMA
+
+| Date | Test | Expected | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-07 | `selftest` (ring buffer) | all checks pass | PASS | 58/58 on target |
+| 2026-12-07 | Burst 6x60 chars, loopdelay 20, poll | data loss | PASS (lost) | 0/6 lines, 3 ORE events |
+| 2026-12-07 | Same burst, irq | 6/6 lines | PASS | 1489 USART IRQs |
+| 2026-12-07 | Same burst, dma | 6/6 lines | PASS | 16 USART + 6 DMA-RX + 59 DMA-TX IRQs, RX ring peak 305/512 |
+| 2026-12-07 | `txtest 256` irq / dma | ~0 ms blocking | PASS | 0 ms / 0 ms (poll: 22 ms) |
+| 2026-12-07 | `txtest 2048` | blocks once ring full | PASS | poll 178, irq 89, dma 95 ms; wire 178 ms |
+| 2026-12-07 | Mode switch poll/irq/dma | console keeps working | PASS | |
+
 ## Issues found
 
 | # | Symptom | Root cause | Fix | Commit |
 |---|---|---|---|---|
-| | | | | |
+| 1 | Stress script got no stats back in poll mode | Not a firmware bug: with loopdelay 20 in poll mode the firmware reads 1 byte per pass, so the script's follow-up commands were themselves overrun | Script now sends Ctrl-C and types recovery commands slowly | Module 3 |
