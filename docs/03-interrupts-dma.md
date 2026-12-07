@@ -3,6 +3,10 @@
 Goal: stop losing bytes when the main loop is busy, and stop the CPU waiting
 for the UART to transmit. Module 2's polling driver had both problems.
 
+> **Note:** since Module 4 the commands on this page are grouped: `serial` →
+> `serial status`, `loopdelay` / `txtest` / `selftest` → `debug loopdelay` /
+> `debug txtest` / `debug selftest`.
+
 Files: `drivers/nvic.c`, `drivers/dma.c`, `drivers/critical.h`,
 `comm/ringbuf.c`, `comm/serial.c`, `app/selftest.c`, `tools/serial_stress.py`
 

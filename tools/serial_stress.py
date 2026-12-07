@@ -2,11 +2,11 @@
 """Serial transport stress test for the STM32 device manager (Module 3).
 
 For each transport mode (poll, irq, dma) the script:
-  1. slows the firmware main loop down with 'loopdelay',
+  1. slows the firmware main loop down with 'debug loopdelay',
   2. sends a burst of lines in one write, faster than the loop reads them,
-  3. checks how many lines came back intact in the firmware's echo,
+  3. checks how many lines came back intact ('debug echo' prints them back),
   4. reads the firmware's serial statistics (overruns, drops, IRQ counts),
-  5. runs 'txtest' to measure how long the CPU is blocked by transmission.
+  5. runs 'debug txtest' to measure how long the CPU is blocked by transmission.
 
     pip install pyserial
     python tools/serial_stress.py COM3
@@ -67,22 +67,22 @@ def stat(text: str, name: str) -> int:
 def run_mode(port: serial.Serial, mode: str, n_lines: int, delay_ms: int, tx_bytes: int) -> dict:
     cmd(port, f"serial mode {mode}")
     cmd(port, "serial reset")
-    cmd(port, f"loopdelay {delay_ms}")
+    cmd(port, f"debug loopdelay {delay_ms}")
 
     lines = make_lines(n_lines)
-    burst = "".join(l + "\r" for l in lines).encode()
+    burst = "".join("debug echo " + l + "\r" for l in lines).encode()
     port.write(burst)                       # one write: arrives back to back
     out = read_quiet(port, quiet_s=1.0, max_s=20.0)
-    ok = sum(1 for l in lines if f'echo: "{l}" ({LINE_LEN} chars)' in out)
+    ok = sum(1 for l in lines if f"1 argument(s): [{l}]" in out)
 
     # Ctrl-C clears any half-received line, then restore full speed. Typed
     # slowly, because in POLL mode the loop is still delayed at this point.
     gap = (delay_ms / 1000.0) * 2.5
     port.write(b"\x03")
     time.sleep(gap)
-    cmd(port, "loopdelay 0", char_gap_s=gap)
-    stats = cmd(port, "serial")
-    tx = cmd(port, f"txtest {tx_bytes}", quiet_s=0.8)
+    cmd(port, "debug loopdelay 0", char_gap_s=gap)
+    stats = cmd(port, "serial status")
+    tx = cmd(port, f"debug txtest {tx_bytes}", quiet_s=0.8)
     m = re.search(r"CPU blocked (\d+) ms, on the wire (\d+) ms", tx)
 
     return {
@@ -113,13 +113,13 @@ def main() -> int:
     with serial.Serial(args.port, args.baud, timeout=0.05) as port:
         port.reset_input_buffer()
         cmd(port, "")
-        print(cmd(port, "selftest").strip().splitlines()[-2])
+        print(cmd(port, "debug selftest").strip().splitlines()[-2])
 
         results = [run_mode(port, m, args.lines, args.delay, args.tx)
                    for m in ("poll", "irq", "dma")]
         cmd(port, "serial mode dma")        # leave the board in its default mode
 
-    print(f"\nburst: {args.lines} x {LINE_LEN}-char lines in one write, "
+    print(f"\nburst: {args.lines} x 'debug echo <{LINE_LEN} chars>' in one write, "
           f"firmware loop delay {args.delay} ms; txtest {args.tx} bytes\n")
     hdr = f"{'mode':5} {'lines ok':>9} {'overrun':>8} {'dropped':>8} {'usart irq':>10} " \
           f"{'dma rx/tx irq':>14} {'tx blocked':>11} {'tx total':>9}"

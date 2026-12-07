@@ -47,8 +47,8 @@ Project settings that matter (*Properties > C/C++ Build > Settings*):
 
 | Setting | Value |
 |---|---|
-| Source folders | `app`, `bsp`, `comm`, `drivers`, `startup`, `cmsis` |
-| Include paths | `../app`, `../bsp`, `../comm`, `../drivers`, `../cmsis/core/Include`, `../cmsis/device/Include` |
+| Source folders | `app`, `bsp`, `cli`, `comm`, `drivers`, `startup`, `cmsis` |
+| Include paths | `../app`, `../bsp`, `../cli`, `../comm`, `../drivers`, `../cmsis/core/Include`, `../cmsis/device/Include` |
 | Defines | `STM32F446xx` (selects the CMSIS device header), plus CubeIDE's `STM32`, `STM32F4`, `STM32F446RETx`, `NUCLEO_F446RE` |
 | Extra warnings | `-Wextra -Wshadow -Wdouble-promotion -Wundef -Wstrict-prototypes -fno-common` |
 | Linker script | `STM32F446RETX_FLASH.ld` (hand-written, see Module 1 notes) |

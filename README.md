@@ -21,7 +21,7 @@ data shown later is generated in firmware and labelled as simulated.
 | 1 | Startup, linker script, RCC 180 MHz, GPIO, SysTick, debounced button | verified on hardware |
 | 2 | Polling USART2 driver, console line editor | verified on hardware (line-editing/overrun tests open) |
 | 3 | NVIC, IRQ + DMA serial transport, lock-free ring buffers | verified on hardware |
-| 4 | Command parser / dispatcher | – |
+| 4 | CLI engine: tokenizer, table dispatcher, argument validation, history | verified on hardware |
 | 5 | Diagnostic services (GPIO, timers, uptime, logging, faults) | – |
 | 6 | Memory & performance monitoring, HardFault diagnostics | – |
 | 7 | Python monitoring application | – |
@@ -31,8 +31,9 @@ data shown later is generated in firmware and labelled as simulated.
 
 ```
 firmware/
-  app/        main loop, console
+  app/        main loop, console, command modules (cmd_*.c)
   bsp/        Nucleo-F446RE pin mapping, LED/button/VCP, DMA mapping
+  cli/        command engine: tokenizer, dispatcher, argument validation
   comm/       communication layer: ring buffer, serial (poll/irq/dma)
   drivers/    register-level drivers: rcc, gpio, systick, uart, nvic, dma
   startup/    vector table + Reset_Handler (C), newlib _sbrk
@@ -64,7 +65,7 @@ python tools/serial_term.py COM5
 ```
 
 ```
-STM32 DEVICE MANAGER v0.3.0
+STM32 DEVICE MANAGER v0.4.0
 Build: Dec  7 2026 10:15:02
 Reset cause: reset pin (RCC_CSR flags 0x04000000)
 SYSCLK 180000000 Hz (PLL), PCLK1 45000000 Hz, PCLK2 90000000 Hz
@@ -80,4 +81,5 @@ and the STM32CubeIDE import steps.
 - [Module 1: hardware initialization](docs/01-hardware-init.md)
 - [Module 2: UART polling driver](docs/02-uart-polling.md)
 - [Module 3: interrupts, ring buffers and DMA](docs/03-interrupts-dma.md)
+- [Module 4: command-line interface](docs/04-cli.md)
 - [Test log](docs/test-log.md)

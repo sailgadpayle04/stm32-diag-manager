@@ -30,13 +30,21 @@ SRCS := \
 	bsp/board.c \
 	comm/ringbuf.c \
 	comm/serial.c \
+	cli/cli.c \
+	cli/cli_args.c \
 	app/console.c \
+	app/led_ctrl.c \
+	app/cmd_board.c \
+	app/cmd_system.c \
+	app/cmd_serial.c \
+	app/cmd_debug.c \
 	app/selftest.c \
 	app/main.c
 
 INCS := \
 	-Iapp \
 	-Ibsp \
+	-Icli \
 	-Icomm \
 	-Idrivers \
 	-Icmsis/core/Include \

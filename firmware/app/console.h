@@ -16,7 +16,8 @@ void console_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /* Non-blocking line editor. Call from the main loop; returns true and sets
    *line when the user presses Enter. The buffer stays valid until the next
-   call. Handles backspace/DEL, CR, LF, CRLF and Ctrl-C. */
+   call. Handles backspace/DEL, CR, LF, CRLF, Ctrl-C and up/down arrow
+   history (last 8 lines). */
 bool console_poll_line(const char **line);
 
 #endif /* CONSOLE_H */

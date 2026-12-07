@@ -39,8 +39,25 @@ Toolchain: GNU Tools for STM32 14.3.rel1 (STM32CubeIDE 2.2.0), STM32CubeProgramm
 | 2026-12-07 | `txtest 2048` | blocks once ring full | PASS | poll 178, irq 89, dma 95 ms; wire 178 ms |
 | 2026-12-07 | Mode switch poll/irq/dma | console keeps working | PASS | |
 
+## Module 4: command-line interface
+
+| Date | Test | Expected | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-07 | `debug selftest` | all pass | PASS | 100/100 (58 ringbuf + 42 cli) |
+| 2026-12-07 | `nosuchcmd` | ERR 1 | PASS | |
+| 2026-12-07 | `led` / `led sparkle` | ERR 1 + subcommand list | PASS | |
+| 2026-12-07 | `led blink 100 200` / `serial mode` | ERR 2 + usage | PASS | |
+| 2026-12-07 | `led blink 10` / `serial mode fast` | ERR 3 | PASS | range / choice messages |
+| 2026-12-07 | `debug echo "open` | ERR 5 | PASS | |
+| 2026-12-07 | `debug echo "a b" c "q\"t"` | [a b] [c] [q"t] | PASS | |
+| 2026-12-07 | `led blink 0x12C`, `LED STATUS` | hex + case-insensitive | PASS | 300 ms |
+| 2026-12-07 | Up, up, Enter | re-runs 2nd-last command | PASS | ←/→ swallowed |
+| 2026-12-07 | `system reset` | reboot, cause "software" | PASS | |
+| 2026-12-07 | Module 3 stress test (regression) | irq/dma 6/6 | PASS | burst now uses `debug echo` |
+
 ## Issues found
 
 | # | Symptom | Root cause | Fix | Commit |
 |---|---|---|---|---|
+| 2 | Stress test showed 0/6 lines in every mode after the CLI change | Burst lines were no longer echoed (unknown command, ERR 1) | Burst now sends `debug echo <line>` and checks for `[line]` | Module 4 |
 | 1 | Stress script got no stats back in poll mode | Not a firmware bug: with loopdelay 20 in poll mode the firmware reads 1 byte per pass, so the script's follow-up commands were themselves overrun | Script now sends Ctrl-C and types recovery commands slowly | Module 3 |

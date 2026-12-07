@@ -1,9 +1,10 @@
 /*
  * On-target unit tests.
  *
- * The ring buffer is pure logic, so it could be tested on the PC as well;
- * running it on the MCU checks it with the real compiler, flags and memory
- * barriers that ship in the firmware. Triggered by the "selftest" command.
+ * The ring buffer and CLI parser are pure logic, so they could be tested on
+ * the PC as well; running them on the MCU checks them with the real
+ * compiler, flags and memory barriers that ship in the firmware.
+ * Triggered by the "debug selftest" command.
  */
 
 #include "selftest.h"
@@ -11,6 +12,8 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "cli.h"
+#include "cli_args.h"
 #include "console.h"
 #include "ringbuf.h"
 
@@ -129,6 +132,104 @@ static void test_high_water(void)
     CHECK(rb.high_water == 5U);
 }
 
+/* ---- CLI ------------------------------------------------------------------ */
+
+static void test_tokenizer(void)
+{
+    char *argv[4];
+    char b1[] = "  led   blink\t200  ";
+    char b2[] = "echo \"a b\" c";
+    char b3[] = "x \"q\\\"t\" \"\\\\\"";      /* x "q\"t" "\\"  */
+    char b4[] = "echo \"oops";
+    char b5[] = "a b c d e";
+    char b6[] = "   ";
+    char b7[] = "\"ab\"cd";
+
+    CHECK(cli_tokenize(b1, argv, 4) == 3);
+    CHECK(strcmp(argv[0], "led") == 0 && strcmp(argv[1], "blink") == 0 &&
+          strcmp(argv[2], "200") == 0);
+
+    CHECK(cli_tokenize(b2, argv, 4) == 3);
+    CHECK(strcmp(argv[1], "a b") == 0 && strcmp(argv[2], "c") == 0);
+
+    CHECK(cli_tokenize(b3, argv, 4) == 3);
+    CHECK(strcmp(argv[1], "q\"t") == 0 && strcmp(argv[2], "\\") == 0);
+
+    CHECK(cli_tokenize(b4, argv, 4) == CLI_TOK_ERR_QUOTE);
+    CHECK(cli_tokenize(b5, argv, 4) == CLI_TOK_ERR_TOO_MANY);
+    CHECK(cli_tokenize(b6, argv, 4) == 0);
+
+    CHECK(cli_tokenize(b7, argv, 4) == 1);
+    CHECK(strcmp(argv[0], "abcd") == 0);
+}
+
+static void test_parse_numbers(void)
+{
+    uint32_t v = 0U;
+    static const char *const k_choices[] = { "poll", "irq", "dma" };
+    size_t idx = 99U;
+
+    CHECK(cli_parse_u32("42", 0U, 100U, &v) && v == 42U);
+    CHECK(cli_parse_u32("0x1F", 0U, 100U, &v) && v == 31U);
+    CHECK(cli_parse_u32("0XfF", 0U, 1000U, &v) && v == 255U);
+    CHECK(cli_parse_u32("4294967295", 0U, UINT32_MAX, &v) && v == UINT32_MAX);
+    CHECK(!cli_parse_u32("4294967296", 0U, UINT32_MAX, &v));   /* overflow */
+    CHECK(!cli_parse_u32("", 0U, 100U, &v));
+    CHECK(!cli_parse_u32("0x", 0U, 100U, &v));
+    CHECK(!cli_parse_u32("12a", 0U, 100U, &v));
+    CHECK(!cli_parse_u32("-5", 0U, 100U, &v));
+    CHECK(!cli_parse_u32("101", 0U, 100U, &v));                /* range */
+    CHECK(!cli_parse_u32("9", 10U, 100U, &v));
+
+    CHECK(cli_parse_choice("IRQ", k_choices, 3U, &idx) && idx == 1U);
+    CHECK(!cli_parse_choice("fast", k_choices, 3U, &idx));
+    CHECK(!cli_parse_choice("dm", k_choices, 3U, &idx));       /* no prefixes */
+}
+
+/* Output sink so dispatcher tests don't print to the console. */
+static char   s_cap[256];
+static size_t s_cap_len;
+
+static void capture(const char *s, size_t len)
+{
+    for (size_t i = 0; i < len && s_cap_len < sizeof s_cap - 1U; i++) {
+        s_cap[s_cap_len++] = s[i];
+    }
+    s_cap[s_cap_len] = '\0';
+}
+
+static cli_status_t run_captured(const char *line)
+{
+    s_cap_len = 0U;
+    s_cap[0] = '\0';
+    return cli_execute(line);
+}
+
+static void test_dispatcher(void)
+{
+    cli_output_t prev = cli_set_output(capture);
+
+    CHECK(run_captured("") == CLI_OK);
+    CHECK(run_captured("nosuchcmd") == CLI_ERR_UNKNOWN);
+    CHECK(strncmp(s_cap, "ERR 1: ", 7U) == 0);
+    CHECK(run_captured("led") == CLI_ERR_UNKNOWN);             /* group only */
+    CHECK(strstr(s_cap, "blink") != NULL);                     /* lists subcommands */
+    CHECK(run_captured("led sparkle") == CLI_ERR_UNKNOWN);
+    CHECK(run_captured("led blink 10") == CLI_ERR_ARG);        /* below 50 ms */
+    CHECK(strncmp(s_cap, "ERR 3: ", 7U) == 0);
+    CHECK(run_captured("led blink 100 200") == CLI_ERR_ARGC);
+    CHECK(run_captured("serial mode") == CLI_ERR_ARGC);
+    CHECK(run_captured("serial mode fast") == CLI_ERR_ARG);
+    CHECK(run_captured("debug echo \"open") == CLI_ERR_PARSE);
+    CHECK(run_captured("LED STATUS") == CLI_OK);               /* case-insensitive */
+    CHECK(run_captured("debug echo \"a b\" c") == CLI_OK);
+    CHECK(strstr(s_cap, "[a b] [c]") != NULL);
+    CHECK(run_captured("help serial") == CLI_OK);
+    CHECK(strstr(s_cap, "serial mode") != NULL && strstr(s_cap, "led") == NULL);
+
+    (void)cli_set_output(prev);
+}
+
 uint32_t selftest_run(void)
 {
     s_checks = 0U;
@@ -139,8 +240,11 @@ uint32_t selftest_run(void)
     test_index_wraparound();
     test_block_io_and_contig();
     test_high_water();
+    test_tokenizer();
+    test_parse_numbers();
+    test_dispatcher();
 
-    console_printf("ringbuf: %lu checks, %lu failed -> %s\r\n",
+    console_printf("selftest (ringbuf, cli): %lu checks, %lu failed -> %s\r\n",
                    (unsigned long)s_checks, (unsigned long)s_failures,
                    s_failures == 0U ? "PASS" : "FAIL");
     return s_failures;
