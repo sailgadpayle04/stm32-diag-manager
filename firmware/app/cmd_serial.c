@@ -4,6 +4,7 @@
 
 #include "cli.h"
 #include "cli_args.h"
+#include "eventlog.h"
 #include "serial.h"
 
 static cli_status_t serial_status(int argc, char *argv[])
@@ -50,6 +51,7 @@ static cli_status_t serial_mode(int argc, char *argv[])
         return st;
     }
     serial_set_mode(k_map[idx]);
+    eventlog_add(EV_SERIAL_MODE, (uint32_t)k_map[idx]);
     cli_printf("serial transport: %s\r\n", serial_mode_name(k_map[idx]));
     return CLI_OK;
 }

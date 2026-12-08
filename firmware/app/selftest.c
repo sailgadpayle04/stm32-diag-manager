@@ -1,7 +1,7 @@
 /*
  * On-target unit tests.
  *
- * The ring buffer and CLI parser are pure logic, so they could be tested on
+ * The ring buffer, CLI parser and CRC unit wrapper are pure logic, so they could be tested on
  * the PC as well; running them on the MCU checks them with the real
  * compiler, flags and memory barriers that ship in the firmware.
  * Triggered by the "debug selftest" command.
@@ -15,6 +15,7 @@
 #include "cli.h"
 #include "cli_args.h"
 #include "console.h"
+#include "crc.h"
 #include "ringbuf.h"
 
 static uint32_t s_checks;
@@ -230,6 +231,49 @@ static void test_dispatcher(void)
     (void)cli_set_output(prev);
 }
 
+/* Reference values from a bitwise CRC-32/MPEG-2 on the PC
+   (poly 0x04C11DB7, init 0xFFFFFFFF, words MSB first, no final XOR). */
+static void test_crc(void)
+{
+    static const uint32_t one[] = { 0x12345678UL };
+    static const uint32_t two[] = { 0x12345678UL, 0xDEADBEEFUL };
+
+    CHECK(crc32_words(one, 1U) == 0xDF8A8A2BUL);
+    CHECK(crc32_words(two, 2U) == 0xD92B271BUL);
+    CHECK(crc32_words(two, 0U) == 0xFFFFFFFFUL);        /* init value */
+    crc32_begin();
+    crc32_feed(&two[0], 1U);
+    crc32_feed(&two[1], 1U);
+    CHECK(crc32_result() == 0xD92B271BUL);              /* split == whole */
+}
+
+/* Argument checks of the Module 5 commands. Only commands that are
+   rejected or read-only, so running the self-test changes nothing. */
+static void test_diag_commands(void)
+{
+    cli_output_t prev = cli_set_output(capture);
+
+    CHECK(run_captured("gpio read PZ1") == CLI_ERR_ARG);
+    CHECK(run_captured("gpio read PA16") == CLI_ERR_ARG);
+    CHECK(run_captured("gpio read pc13") == CLI_OK);
+    CHECK(strstr(s_cap, "PC13 = ") != NULL);
+    CHECK(run_captured("gpio write PA2 1") == CLI_ERR_EXEC);   /* console pin */
+    CHECK(strstr(s_cap, "reserved") != NULL);
+    CHECK(run_captured("gpio write PA5 2") == CLI_ERR_ARG);
+    CHECK(run_captured("gpio mode PA5 input") == CLI_ERR_EXEC); /* LED pin */
+    CHECK(run_captured("gpio mode PA6 af") == CLI_ERR_ARG);
+    CHECK(run_captured("gpio status J") == CLI_ERR_ARG);
+    CHECK(run_captured("timer start 0") == CLI_ERR_ARG);
+    CHECK(run_captured("timer start 10001") == CLI_ERR_ARG);
+    CHECK(run_captured("log read 0") == CLI_ERR_ARG);
+    CHECK(run_captured("log read 65") == CLI_ERR_ARG);
+    CHECK(run_captured("fault test segv") == CLI_ERR_ARG);
+    CHECK(run_captured("system uptime") == CLI_OK);
+    CHECK(strstr(s_cap, "Uptime ") != NULL);
+
+    (void)cli_set_output(prev);
+}
+
 uint32_t selftest_run(void)
 {
     s_checks = 0U;
@@ -243,8 +287,10 @@ uint32_t selftest_run(void)
     test_tokenizer();
     test_parse_numbers();
     test_dispatcher();
+    test_crc();
+    test_diag_commands();
 
-    console_printf("selftest (ringbuf, cli): %lu checks, %lu failed -> %s\r\n",
+    console_printf("selftest (ringbuf, cli, crc, diag): %lu checks, %lu failed -> %s\r\n",
                    (unsigned long)s_checks, (unsigned long)s_failures,
                    s_failures == 0U ? "PASS" : "FAIL");
     return s_failures;

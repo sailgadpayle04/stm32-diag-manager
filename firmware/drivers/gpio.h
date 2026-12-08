@@ -43,4 +43,12 @@ void gpio_toggle(GPIO_TypeDef *port, uint32_t pin);
 bool gpio_read(const GPIO_TypeDef *port, uint32_t pin);
 bool gpio_read_output(const GPIO_TypeDef *port, uint32_t pin);
 
+/* Read back the current configuration of a pin. */
+bool         gpio_clock_is_enabled(const GPIO_TypeDef *port);
+gpio_mode_t  gpio_get_mode(const GPIO_TypeDef *port, uint32_t pin);
+gpio_otype_t gpio_get_otype(const GPIO_TypeDef *port, uint32_t pin);
+gpio_speed_t gpio_get_speed(const GPIO_TypeDef *port, uint32_t pin);
+gpio_pull_t  gpio_get_pull(const GPIO_TypeDef *port, uint32_t pin);
+uint32_t     gpio_get_af(const GPIO_TypeDef *port, uint32_t pin);
+
 #endif /* GPIO_H */

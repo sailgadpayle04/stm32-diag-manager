@@ -6,6 +6,13 @@
  *   SRAM1   0x2000_0000 - 0x2001_BFFF  112 KB
  *   SRAM2   0x2001_C000 - 0x2001_FFFF   16 KB  (contiguous with SRAM1)
  *
+ * Flash sector 7 (0x0806_0000, 128 KB) is kept out of the code region and
+ * reserved for data written at run time (saved event log).
+ *
+ * .noinit is RAM that the startup code neither copies nor zeroes, so its
+ * contents survive a software/watchdog/fault reset (not a power cycle).
+ * It holds the fault record and the event log.
+ *
  * The stack grows down from the top of SRAM. Heap starts right after .bss
  * and grows up towards the stack. _Min_Heap_Size/_Min_Stack_Size only
  * reserve space so the link fails if static data eats into them.
@@ -18,11 +25,14 @@ _Min_Stack_Size = 0x1000;   /* 4 KB  */
 
 MEMORY
 {
-  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 512K
-  RAM   (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
+  FLASH   (rx)  : ORIGIN = 0x08000000, LENGTH = 384K   /* sectors 0-6 */
+  STORAGE (r)   : ORIGIN = 0x08060000, LENGTH = 128K   /* sector 7    */
+  RAM     (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);
+_storage_start = ORIGIN(STORAGE);
+_storage_size  = LENGTH(STORAGE);
 
 SECTIONS
 {
@@ -117,6 +127,15 @@ SECTIONS
     . = ALIGN(4);
     _ebss = .;
     __bss_end__ = _ebss;
+  } >RAM
+
+  /* Survives soft resets: not zeroed, not initialised. */
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.noinit)
+    *(.noinit*)
+    . = ALIGN(4);
   } >RAM
 
   /* Reservation check only - nothing is placed here. */

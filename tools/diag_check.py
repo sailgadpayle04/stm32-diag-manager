@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Hardware check for the diagnostic services (Module 5).
+
+Runs a fixed sequence of commands on the board and checks the replies:
+  * system info / uptime, gpio, timer commands
+  * event log: entries survive 'system reset', save to flash, read back
+  * the health monitor logs UART overruns (provoked in POLL mode)
+  * every 'fault test' type: the board resets, prints the fault decode on
+    boot and logs a 'fault' event
+
+    python tools/diag_check.py COM3            # everything
+    python tools/diag_check.py COM3 --no-faults
+"""
+
+import argparse
+import re
+import sys
+import time
+
+import serial
+
+from serial_stress import cmd, read_quiet
+
+FAULTS = {
+    # test name: (fault type, text expected in the decode)
+    "div0":      ("UsageFault", "DIVBYZERO"),
+    "undef":     ("UsageFault", "UNDEFINSTR"),
+    "unaligned": ("UsageFault", "UNALIGNED"),
+    "bus":       ("BusFault",   "PRECISERR"),
+    "null":      ("UsageFault", "INVSTATE"),
+    "hard":      ("HardFault",  "FORCED"),
+}
+
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> bool:
+    results.append((name, ok, detail))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f"  ({detail})" if detail else ""))
+    return ok
+
+
+def reset_and_boot(port: serial.Serial, line: str) -> str:
+    """Send a command that resets the board; return everything up to the prompt."""
+    port.write(line.encode() + b"\r")
+    return read_quiet(port, quiet_s=1.5, max_s=8.0)
+
+
+def boot_number(text: str) -> int:
+    m = re.search(r"Boot #(\d+)", text)
+    return int(m.group(1)) if m else -1
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("port")
+    ap.add_argument("--no-faults", action="store_true")
+    args = ap.parse_args()
+
+    with serial.Serial(args.port, 115200, timeout=0.05) as port:
+        port.write(b"\x03")
+        read_quiet(port)
+        cmd(port, "serial mode irq")
+
+        out = cmd(port, "system info")
+        check("system info", "UID" in out and "Flash     512 KB" in out and "CPUID 0x410FC241" in out,
+              re.search(r"Device.*", out).group(0).strip() if "Device" in out else out[:60])
+
+        u1 = cmd(port, "system uptime")
+        time.sleep(1.2)
+        u2 = cmd(port, "system uptime")
+        s1 = re.search(r"\((\d+) s\)", u1)
+        s2 = re.search(r"\((\d+) s\)", u2)
+        check("system uptime advances", bool(s1 and s2 and int(s2.group(1)) > int(s1.group(1))))
+
+        # GPIO
+        check("gpio read button released", "PC13 = 1" in cmd(port, "gpio read PC13"))
+        check("gpio write reserved pin refused", "ERR 4" in cmd(port, "gpio write PA2 0"))
+        check("gpio write input refused", "ERR 4" in cmd(port, "gpio write PB0 1"))
+        check("gpio mode output", "PB0: output" in cmd(port, "gpio mode PB0 output"))
+        cmd(port, "gpio write PB0 1")
+        check("gpio readback 1", "PB0 = 1" in cmd(port, "gpio read PB0"))
+        cmd(port, "gpio write PB0 0")
+        check("gpio readback 0", "PB0 = 0" in cmd(port, "gpio read PB0"))
+        cmd(port, "gpio mode PB0 input")
+        out = cmd(port, "gpio status A")
+        check("gpio status shows AF7 on PA2", re.search(r"PA2\s+af\s.*\b7\s", out) is not None)
+        cmd(port, "led on")
+        check("gpio write LED pin", "PA5 <- 0" in cmd(port, "gpio write PA5 0"))
+
+        # Timer
+        check("timer start 1000", "1000 Hz" in cmd(port, "timer start 1000"))
+        time.sleep(1.0)
+        out = cmd(port, "timer status")
+        m = re.search(r"ticks (\d+).*min (\d+) us, max (\d+) us", out)
+        ok = bool(m) and int(m.group(1)) > 900 and 990 <= int(m.group(2)) <= 1000 <= int(m.group(3)) <= 1010
+        check("timer 1 kHz ticks and jitter", ok, m.group(0) if m else out[:80])
+        check("timer stop", "stopped" in cmd(port, "timer stop"))
+        cmd(port, "timer start 100")
+
+        # Event log + monitor
+        cmd(port, "log clear")
+        cmd(port, "serial mode poll")
+        cmd(port, "debug loopdelay 50")
+        port.write(b"x" * 40)                       # overrun the polled USART
+        time.sleep(0.3)
+        cmd(port, "\x03", quiet_s=0.5, char_gap_s=0.15)
+        cmd(port, "debug loopdelay 0", char_gap_s=0.15)
+        cmd(port, "serial mode irq", char_gap_s=0.15)
+        time.sleep(0.7)                             # one monitor period
+        out = cmd(port, "log read 64")
+        check("monitor logged uart_overrun", "uart_overrun" in out)
+
+        out = reset_and_boot(port, "system reset")
+        check("reset banner keeps RAM log", "RAM log kept" in out, f"boot #{boot_number(out)}")
+        out = cmd(port, "log read 64")
+        check("log survived reset", "uart_overrun" in out and "log_cleared" in out)
+        check("log stats says kept", "kept across last reset: yes" in cmd(port, "log stats"))
+
+        out = cmd(port, "log save", quiet_s=1.0)
+        m = re.search(r"saved (\d+) entries .* in (\d+) ms", out)
+        check("log save", bool(m), m.group(0) if m else out.strip()[:80])
+        out = cmd(port, "log saved")
+        check("log saved CRC ok", "CRC 0x" in out and "ok" in out and "uart_overrun" in out)
+
+        # Faults
+        if not args.no_faults:
+            for name, (ftype, bit) in FAULTS.items():
+                out = reset_and_boot(port, f"fault test {name}")
+                ok = (f"*** {ftype} pc=" in out and "Fault in previous run" in out
+                      and bit in out)
+                pc = re.search(r"PC   (0x[0-9A-F]{8})", out)
+                check(f"fault test {name}", ok, f"{ftype}, {bit}, PC {pc.group(1) if pc else '?'}")
+            out = cmd(port, "log read 64")
+            check("fault events logged", out.count(" fault ") >= len(FAULTS))
+            check("fault last", "FORCED" in cmd(port, "fault last"))
+            m = re.search(r"Faults\s+(\d+) since power-on", cmd(port, "system info"))
+            check("faults counted", bool(m) and int(m.group(1)) >= len(FAULTS),
+                  m.group(0) if m else "")
+
+        out = cmd(port, "debug selftest", quiet_s=1.0)
+        m = re.search(r"(\d+) checks, (\d+) failed", out)
+        check("selftest", bool(m) and m.group(2) == "0", m.group(0) if m else "")
+
+    failed = [r for r in results if not r[1]]
+    print(f"\n{len(results) - len(failed)}/{len(results)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

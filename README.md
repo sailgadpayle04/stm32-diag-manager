@@ -22,7 +22,7 @@ data shown later is generated in firmware and labelled as simulated.
 | 2 | Polling USART2 driver, console line editor | verified on hardware (line-editing/overrun tests open) |
 | 3 | NVIC, IRQ + DMA serial transport, lock-free ring buffers | verified on hardware |
 | 4 | CLI engine: tokenizer, table dispatcher, argument validation, history | verified on hardware |
-| 5 | Diagnostic services (GPIO, timers, uptime, logging, faults) | – |
+| 5 | Diagnostic services: system info, uptime, GPIO, timers, event log (RAM + flash), fault capture | verified on hardware |
 | 6 | Memory & performance monitoring, HardFault diagnostics | – |
 | 7 | Python monitoring application | – |
 | 8 | FreeRTOS integration | – |
@@ -35,13 +35,15 @@ firmware/
   bsp/        Nucleo-F446RE pin mapping, LED/button/VCP, DMA mapping
   cli/        command engine: tokenizer, dispatcher, argument validation
   comm/       communication layer: ring buffer, serial (poll/irq/dma)
-  drivers/    register-level drivers: rcc, gpio, systick, uart, nvic, dma
+  drivers/    register-level drivers: rcc, gpio, systick, uart, nvic, dma,
+              tim, flash, crc
+  services/   sysinfo, event log, health monitor, fault capture
   startup/    vector table + Reset_Handler (C), newlib _sbrk
   cmsis/      CMSIS core + STM32F4 device headers
   STM32F446RETX_FLASH.ld
   .project / .cproject   STM32CubeIDE project (Debug + Release)
   Makefile               same build from the command line / CI
-tools/        Python host scripts (serial terminal, stress test)
+tools/        Python host scripts (serial terminal, stress test, diagnostics check)
 docs/         module notes, register tables, build guide, test log
 ```
 
@@ -65,9 +67,10 @@ python tools/serial_term.py COM5
 ```
 
 ```
-STM32 DEVICE MANAGER v0.4.0
-Build: Dec  7 2026 10:15:02
-Reset cause: reset pin (RCC_CSR flags 0x04000000)
+STM32 DEVICE MANAGER v0.5.0
+Build: Dec  8 2026 22:45:48
+Reset cause: software (RCC_CSR flags 0x14000000)
+Boot #2, RAM log kept from previous run
 SYSCLK 180000000 Hz (PLL), PCLK1 45000000 Hz, PCLK2 90000000 Hz
 Console 115200 baud requested, 115089 actual, transport dma
 STM32>
@@ -82,4 +85,5 @@ and the STM32CubeIDE import steps.
 - [Module 2: UART polling driver](docs/02-uart-polling.md)
 - [Module 3: interrupts, ring buffers and DMA](docs/03-interrupts-dma.md)
 - [Module 4: command-line interface](docs/04-cli.md)
+- [Module 5: diagnostic services](docs/05-diagnostics.md)
 - [Test log](docs/test-log.md)

@@ -10,6 +10,7 @@
 #include "stm32f4xx.h"
 
 static volatile uint32_t s_ticks;
+static volatile uint32_t s_wraps;      /* upper 32 bits of the uptime */
 
 void systick_init(uint32_t hclk_hz, uint32_t tick_hz)
 {
@@ -26,13 +27,40 @@ void systick_init(uint32_t hclk_hz, uint32_t tick_hz)
 
 void SysTick_Handler(void)
 {
-    s_ticks++;
+    if (++s_ticks == 0U) {
+        s_wraps++;
+    }
 }
 
 uint32_t systick_millis(void)
 {
     /* 32-bit aligned read is atomic on Cortex-M, no need to mask IRQs */
     return s_ticks;
+}
+
+uint64_t systick_uptime_ms(void)
+{
+    /* A 64-bit value can't be read atomically on a 32-bit core. Re-read
+       until the high word is the same before and after the low word, so
+       an interrupt between the two reads can't give a torn value. */
+    uint32_t hi, lo;
+    do {
+        hi = s_wraps;
+        lo = s_ticks;
+    } while (hi != s_wraps);
+    return ((uint64_t)hi << 32) | lo;
+}
+
+void systick_add_ms(uint32_t ms)
+{
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    uint32_t before = s_ticks;
+    s_ticks = before + ms;
+    if (s_ticks < before) {
+        s_wraps++;
+    }
+    __set_PRIMASK(primask);
 }
 
 void systick_delay_ms(uint32_t ms)

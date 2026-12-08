@@ -84,3 +84,34 @@ bool gpio_read_output(const GPIO_TypeDef *port, uint32_t pin)
 {
     return (port->ODR & (1UL << pin)) != 0U;
 }
+
+bool gpio_clock_is_enabled(const GPIO_TypeDef *port)
+{
+    uint32_t index = ((uint32_t)port - GPIOA_BASE) / 0x400UL;
+    return (RCC->AHB1ENR & (1UL << index)) != 0U;
+}
+
+gpio_mode_t gpio_get_mode(const GPIO_TypeDef *port, uint32_t pin)
+{
+    return (gpio_mode_t)((port->MODER >> (pin * 2U)) & 3U);
+}
+
+gpio_otype_t gpio_get_otype(const GPIO_TypeDef *port, uint32_t pin)
+{
+    return (gpio_otype_t)((port->OTYPER >> pin) & 1U);
+}
+
+gpio_speed_t gpio_get_speed(const GPIO_TypeDef *port, uint32_t pin)
+{
+    return (gpio_speed_t)((port->OSPEEDR >> (pin * 2U)) & 3U);
+}
+
+gpio_pull_t gpio_get_pull(const GPIO_TypeDef *port, uint32_t pin)
+{
+    return (gpio_pull_t)((port->PUPDR >> (pin * 2U)) & 3U);
+}
+
+uint32_t gpio_get_af(const GPIO_TypeDef *port, uint32_t pin)
+{
+    return (port->AFR[pin >> 3] >> ((pin & 7U) * 4U)) & 0xFU;
+}

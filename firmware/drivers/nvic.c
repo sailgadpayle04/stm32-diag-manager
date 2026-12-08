@@ -51,3 +51,15 @@ uint32_t nvic_is_enabled(IRQn_Type irq)
 {
     return (NVIC->ISER[(uint32_t)irq >> 5] >> ((uint32_t)irq & 31U)) & 1U;
 }
+
+void nvic_system_reset(void)
+{
+    __DSB();                        /* finish outstanding memory accesses */
+    SCB->AIRCR = (0x05FAUL << SCB_AIRCR_VECTKEY_Pos)    /* write key */
+               | (SCB->AIRCR & SCB_AIRCR_PRIGROUP_Msk)  /* keep grouping */
+               | SCB_AIRCR_SYSRESETREQ_Msk;
+    __DSB();
+    for (;;) {
+        /* reset takes a few cycles to assert */
+    }
+}

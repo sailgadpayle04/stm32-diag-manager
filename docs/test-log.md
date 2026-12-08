@@ -55,9 +55,37 @@ Toolchain: GNU Tools for STM32 14.3.rel1 (STM32CubeIDE 2.2.0), STM32CubeProgramm
 | 2026-12-07 | `system reset` | reboot, cause "software" | PASS | |
 | 2026-12-07 | Module 3 stress test (regression) | irq/dma 6/6 | PASS | burst now uses `debug echo` |
 
+## Module 5: diagnostic services
+
+All rows run by `tools/diag_check.py COM3` (29/29) unless noted.
+
+| Date | Test | Expected | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-08 | `system info` | IDs read | PASS | DEV 0x421 rev A, 512 KB, CPUID 0x410FC241 |
+| 2026-12-08 | `system uptime` | advances | PASS | matches host clock within 1 % incl. flash saves |
+| 2026-12-08 | `gpio read PC13` (released) | 1 | PASS | |
+| 2026-12-08 | `gpio write PA2 0` / on an input | ERR 4 | PASS | reserved / not an output |
+| 2026-12-08 | PB0 output, write 1/0, read back | 1 / 0 | PASS | |
+| 2026-12-08 | `gpio status A` | PA2/PA3 AF7 | PASS | SWD pins AF0 with pulls |
+| 2026-12-08 | `timer start 1000` + status | ~1 kHz, low jitter | PASS | PSC 1 / ARR 44999, min = max = 1000 us |
+| 2026-12-08 | Overrun in poll mode | `uart_overrun` event | PASS | logged by monitor within 500 ms |
+| 2026-12-08 | `system reset` | log kept | PASS | "RAM log kept", stats "kept: yes" |
+| 2026-12-08 | `log save` / `log saved` | CRC ok | PASS | erase + program 845 ms |
+| 2026-12-08 | Power-cycle | log + boot count cleared | | not yet run (needs USB unplug) |
+| 2026-12-08 | `fault test div0` | UsageFault DIVBYZERO | PASS | PC resolves to the division |
+| 2026-12-08 | `fault test undef` | UsageFault UNDEFINSTR | PASS | |
+| 2026-12-08 | `fault test unaligned` | UsageFault UNALIGNED | PASS | |
+| 2026-12-08 | `fault test bus` | BusFault PRECISERR | PASS | BFAR 0x20030000 |
+| 2026-12-08 | `fault test null` | UsageFault INVSTATE | PASS | PC 0, LR = caller |
+| 2026-12-08 | `fault test hard` | HardFault FORCED | PASS | |
+| 2026-12-08 | Fault events + `fault last` | logged, decoded | PASS | 6 faults counted |
+| 2026-12-08 | `debug selftest` | all pass | PASS | 121/121 |
+| 2026-12-08 | Module 3 stress test (regression) | irq/dma 6/6 | PASS | poll 0/6 (3 ORE), irq 1662 IRQs, dma 22 |
+
 ## Issues found
 
 | # | Symptom | Root cause | Fix | Commit |
 |---|---|---|---|---|
+| 3 | `log save` reported 2 ms, and uptime fell ~0.85 s behind per save. The command echo was split around the save | Sector erase stalls all flash reads (~845 ms), including the SysTick handler and the serial interrupts | Measure the real time with TIM2 and add the missed ms back (`systick_add_ms`); `serial_flush()` before erasing | Module 5 |
 | 2 | Stress test showed 0/6 lines in every mode after the CLI change | Burst lines were no longer echoed (unknown command, ERR 1) | Burst now sends `debug echo <line>` and checks for `[line]` | Module 4 |
 | 1 | Stress script got no stats back in poll mode | Not a firmware bug: with loopdelay 20 in poll mode the firmware reads 1 byte per pass, so the script's follow-up commands were themselves overrun | Script now sends Ctrl-C and types recovery commands slowly | Module 3 |

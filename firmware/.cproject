@@ -50,6 +50,7 @@
 									<listOptionValue builtIn="false" value="../cli"/>
 									<listOptionValue builtIn="false" value="../comm"/>
 									<listOptionValue builtIn="false" value="../drivers"/>
+									<listOptionValue builtIn="false" value="../services"/>
 									<listOptionValue builtIn="false" value="../cmsis/core/Include"/>
 									<listOptionValue builtIn="false" value="../cmsis/device/Include"/>
 								</option>
@@ -94,6 +95,7 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="cli"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="comm"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="drivers"/>
+						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="services"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="startup"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="cmsis"/>
 					</sourceEntries>
@@ -146,6 +148,7 @@
 									<listOptionValue builtIn="false" value="../cli"/>
 									<listOptionValue builtIn="false" value="../comm"/>
 									<listOptionValue builtIn="false" value="../drivers"/>
+									<listOptionValue builtIn="false" value="../services"/>
 									<listOptionValue builtIn="false" value="../cmsis/core/Include"/>
 									<listOptionValue builtIn="false" value="../cmsis/device/Include"/>
 								</option>
@@ -190,6 +193,7 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="cli"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="comm"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="drivers"/>
+						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="services"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="startup"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="cmsis"/>
 					</sourceEntries>

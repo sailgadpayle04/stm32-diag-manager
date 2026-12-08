@@ -27,17 +27,28 @@ SRCS := \
 	drivers/uart.c \
 	drivers/nvic.c \
 	drivers/dma.c \
+	drivers/tim.c \
+	drivers/flash.c \
+	drivers/crc.c \
 	bsp/board.c \
 	comm/ringbuf.c \
 	comm/serial.c \
 	cli/cli.c \
 	cli/cli_args.c \
+	services/sysinfo.c \
+	services/eventlog.c \
+	services/monitor.c \
+	services/fault.c \
 	app/console.c \
 	app/led_ctrl.c \
 	app/cmd_board.c \
 	app/cmd_system.c \
 	app/cmd_serial.c \
 	app/cmd_debug.c \
+	app/cmd_gpio.c \
+	app/cmd_timer.c \
+	app/cmd_log.c \
+	app/cmd_fault.c \
 	app/selftest.c \
 	app/main.c
 
@@ -47,6 +58,7 @@ INCS := \
 	-Icli \
 	-Icomm \
 	-Idrivers \
+	-Iservices \
 	-Icmsis/core/Include \
 	-Icmsis/device/Include
 
