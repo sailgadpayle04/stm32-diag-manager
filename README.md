@@ -23,7 +23,7 @@ data shown later is generated in firmware and labelled as simulated.
 | 3 | NVIC, IRQ + DMA serial transport, lock-free ring buffers | verified on hardware |
 | 4 | CLI engine: tokenizer, table dispatcher, argument validation, history | verified on hardware |
 | 5 | Diagnostic services: system info, uptime, GPIO, timers, event log (RAM + flash), fault capture | verified on hardware |
-| 6 | Memory & performance monitoring, HardFault diagnostics | – |
+| 6 | Stack watermark + MPU guard, CPU load, IRQ latency, benchmarks, fault context and call stack | verified on hardware |
 | 7 | Python monitoring application | – |
 | 8 | FreeRTOS integration | – |
 
@@ -36,8 +36,9 @@ firmware/
   cli/        command engine: tokenizer, dispatcher, argument validation
   comm/       communication layer: ring buffer, serial (poll/irq/dma)
   drivers/    register-level drivers: rcc, gpio, systick, uart, nvic, dma,
-              tim, flash, crc
-  services/   sysinfo, event log, health monitor, fault capture
+              tim, flash, crc, mpu, dwt
+  services/   sysinfo, event log, health monitor, fault capture,
+              memory statistics, performance monitoring
   startup/    vector table + Reset_Handler (C), newlib _sbrk
   cmsis/      CMSIS core + STM32F4 device headers
   STM32F446RETX_FLASH.ld
@@ -67,8 +68,8 @@ python tools/serial_term.py COM5
 ```
 
 ```
-STM32 DEVICE MANAGER v0.5.0
-Build: Dec  8 2026 22:45:48
+STM32 DEVICE MANAGER v0.6.0
+Build: Dec  9 2026 22:43:19
 Reset cause: software (RCC_CSR flags 0x14000000)
 Boot #2, RAM log kept from previous run
 SYSCLK 180000000 Hz (PLL), PCLK1 45000000 Hz, PCLK2 90000000 Hz
@@ -86,4 +87,5 @@ and the STM32CubeIDE import steps.
 - [Module 3: interrupts, ring buffers and DMA](docs/03-interrupts-dma.md)
 - [Module 4: command-line interface](docs/04-cli.md)
 - [Module 5: diagnostic services](docs/05-diagnostics.md)
+- [Module 6: memory, performance and fault diagnostics](docs/06-memory-performance.md)
 - [Test log](docs/test-log.md)

@@ -473,3 +473,8 @@ void serial_reset_stats(void)
     s_tx.high_water = rb_count(&s_tx);
     critical_exit(pm);
 }
+
+bool serial_rx_pending(void)
+{
+    return !rb_is_empty(&s_rx);
+}

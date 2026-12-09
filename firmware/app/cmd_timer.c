@@ -25,6 +25,11 @@ static cli_status_t timer_status(int argc, char *argv[])
                (unsigned long)s.ticks, (unsigned long)nominal,
                (unsigned long)s.period_min_us, (unsigned long)s.period_max_us,
                (unsigned long)s.late_ticks);
+    if (s.ticks > 0U) {
+        cli_printf("      IRQ latency %lu..%lu ns (resolution %lu ns), handler max %lu cycles\r\n",
+                   (unsigned long)s.latency_min_ns, (unsigned long)s.latency_max_ns,
+                   (unsigned long)s.latency_res_ns, (unsigned long)s.isr_max_cycles);
+    }
     return CLI_OK;
 }
 

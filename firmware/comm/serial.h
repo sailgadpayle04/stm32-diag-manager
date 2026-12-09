@@ -68,6 +68,8 @@ uint32_t      serial_actual_baud(void);
 size_t serial_write(const void *data, size_t len);
 size_t serial_read(void *data, size_t max);
 bool   serial_getc(char *c);
+/* True if received bytes are waiting in the RX ring (IRQ/DMA modes). */
+bool   serial_rx_pending(void);
 void   serial_flush(void);
 
 void serial_get_stats(serial_stats_t *out);

@@ -1,7 +1,7 @@
 /*
  * STM32 Embedded Diagnostic & Management System
  *
- * Stage: Module 5 - diagnostic services (bare-metal superloop)
+ * Stage: Module 6 - memory and performance monitoring (bare-metal superloop)
  *
  * main() only brings the system up and runs the loop. Commands live in
  * app/cmd_*.c and are dispatched by the CLI engine in cli/.
@@ -17,8 +17,10 @@
 #include "eventlog.h"
 #include "fault.h"
 #include "led_ctrl.h"
+#include "memstat.h"
 #include "monitor.h"
 #include "nvic.h"
+#include "perf.h"
 #include "rcc.h"
 #include "serial.h"
 #include "sysinfo.h"
@@ -53,6 +55,10 @@ static void print_banner(void)
 
 int main(void)
 {
+    /* Paint the unused stack and arm the MPU guard before anything else
+       has had a chance to use it. */
+    memstat_init();
+
     /* Capture reset cause before anything else clears it */
     uint32_t reset_flags = rcc_reset_flags_read_and_clear();
 
@@ -70,6 +76,7 @@ int main(void)
     board_init();
     console_init(CONSOLE_BAUD);
     tim2_us_init();
+    perf_init();                            /* DWT, before TIM6 uses it */
     (void)tim6_start(TIM6_DEFAULT_HZ);
 
     cli_init(console_write);
@@ -81,6 +88,8 @@ int main(void)
     cmd_timer_register();
     cmd_log_register();
     cmd_fault_register();
+    cmd_mem_register();
+    cmd_perf_register();
 
     eventlog_add(EV_BOOT, sysinfo_boot_count());
     eventlog_add(EV_RESET_CAUSE, reset_flags);
@@ -94,6 +103,7 @@ int main(void)
     console_puts(PROMPT);
 
     for (;;) {
+        perf_loop_begin();
         uint32_t now = systick_millis();
 
         board_button_poll(now);
@@ -107,7 +117,9 @@ int main(void)
 
         const char *line;
         if (console_poll_line(&line)) {
+            perf_cmd_begin();
             (void)cli_execute(line);
+            perf_cmd_end(line);
             console_puts(PROMPT);
         }
 
@@ -115,5 +127,10 @@ int main(void)
         if (delay != 0U) {
             systick_delay_ms(delay);        /* simulated busy work */
         }
+
+        perf_loop_end();
+        /* Sleep until the next interrupt, unless the USART is being polled
+           (bytes would be lost) or a busy loop is being simulated. */
+        perf_idle(delay == 0U && serial_get_mode() != SERIAL_MODE_POLL);
     }
 }

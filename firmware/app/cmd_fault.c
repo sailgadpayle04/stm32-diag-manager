@@ -46,7 +46,7 @@ static cli_status_t fault_test(int argc, char *argv[])
 static const cli_cmd_t k_cmds[] = {
     { "fault last",  "",  "decode the last recorded fault",                  0U, 0U, fault_last },
     { "fault clear", "",  "forget the recorded fault",                       0U, 0U, fault_clear_cmd },
-    { "fault test",  "<div0|undef|unaligned|bus|null|hard>",
+    { "fault test",  "<div0|undef|unaligned|bus|null|hard|stack>",
                           "trigger a fault on purpose (resets the board)",   1U, 1U, fault_test },
 };
 

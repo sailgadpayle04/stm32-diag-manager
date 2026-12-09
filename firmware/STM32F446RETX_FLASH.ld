@@ -16,6 +16,11 @@
  * The stack grows down from the top of SRAM. Heap starts right after .bss
  * and grows up towards the stack. _Min_Heap_Size/_Min_Stack_Size only
  * reserve space so the link fails if static data eats into them.
+ *
+ * _stack_limit marks the bottom of the stack reservation. _sbrk never
+ * hands out memory above it, and the lowest 256 bytes of the stack are an
+ * MPU no-access guard (Module 6), so an overflow faults instead of
+ * silently overwriting the heap.
  */
 
 ENTRY(Reset_Handler)
@@ -33,6 +38,7 @@ MEMORY
 _estack = ORIGIN(RAM) + LENGTH(RAM);
 _storage_start = ORIGIN(STORAGE);
 _storage_size  = LENGTH(STORAGE);
+_stack_limit   = _estack - _Min_Stack_Size;
 
 SECTIONS
 {
@@ -133,9 +139,11 @@ SECTIONS
   .noinit (NOLOAD) :
   {
     . = ALIGN(4);
+    _snoinit = .;
     *(.noinit)
     *(.noinit*)
     . = ALIGN(4);
+    _enoinit = .;
   } >RAM
 
   /* Reservation check only - nothing is placed here. */

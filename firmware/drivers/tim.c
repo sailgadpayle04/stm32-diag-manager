@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "critical.h"
+#include "dwt.h"
 #include "nvic.h"
 #include "rcc.h"
 
@@ -11,6 +12,9 @@ static volatile uint32_t s_last_us;
 static volatile uint32_t s_min_us;
 static volatile uint32_t s_max_us;
 static volatile uint32_t s_late;
+static volatile uint32_t s_lat_min;     /* in TIM6 counter ticks */
+static volatile uint32_t s_lat_max;
+static volatile uint32_t s_isr_max;     /* cycles */
 static uint32_t          s_nominal_us;
 static uint32_t          s_requested_hz;
 static tim6_callback_t   s_callback;
@@ -44,6 +48,11 @@ void tim2_us_init(void)
 
 void TIM6_DAC_IRQHandler(void)
 {
+    /* Read first: counter ticks elapsed since the update event that raised
+       this interrupt = entry latency (stacking, vector fetch, prologue). */
+    uint32_t lat = TIM6->CNT;
+    uint32_t c0  = dwt_cycles();
+
     if ((TIM6->SR & TIM_SR_UIF) == 0U) {
         return;                         /* shared with DAC underrun; not ours */
     }
@@ -63,9 +72,15 @@ void TIM6_DAC_IRQHandler(void)
     s_last_us = now;
     s_ticks++;
 
+    if (lat < s_lat_min) { s_lat_min = lat; }
+    if (lat > s_lat_max) { s_lat_max = lat; }
+
     if (s_callback != NULL) {
         s_callback();
     }
+
+    uint32_t dur = dwt_cycles() - c0;
+    if (dur > s_isr_max) { s_isr_max = dur; }
 }
 
 /* Find PSC/ARR for the requested rate. The counter is only 16 bits, so for
@@ -133,6 +148,9 @@ void tim6_reset_stats(void)
     s_min_us = UINT32_MAX;
     s_max_us = 0U;
     s_late = 0U;
+    s_lat_min = UINT32_MAX;
+    s_lat_max = 0U;
+    s_isr_max = 0U;
     critical_exit(pm);
 }
 
@@ -152,5 +170,13 @@ void tim6_get_status(tim6_status_t *out)
     out->period_min_us = (s_min_us == UINT32_MAX) ? 0U : s_min_us;
     out->period_max_us = s_max_us;
     out->late_ticks = s_late;
+    uint32_t lat_min = s_lat_min, lat_max = s_lat_max;
+    out->isr_max_cycles = s_isr_max;
     critical_exit(pm);
+
+    /* ns per counter tick = (PSC+1) * 1e9 / f_tim */
+    uint64_t tick_ps = ((uint64_t)(out->psc + 1U) * 1000000000000ULL) / clk;
+    out->latency_res_ns = (uint32_t)(tick_ps / 1000U);
+    out->latency_min_ns = (lat_min == UINT32_MAX) ? 0U : (uint32_t)((lat_min * tick_ps) / 1000U);
+    out->latency_max_ns = (uint32_t)((lat_max * tick_ps) / 1000U);
 }

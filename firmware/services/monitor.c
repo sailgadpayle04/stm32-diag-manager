@@ -3,6 +3,8 @@
 #include <stdbool.h>
 
 #include "eventlog.h"
+#include "memstat.h"
+#include "perf.h"
 #include "serial.h"
 #include "tim.h"
 
@@ -15,6 +17,7 @@ static counters_t s_prev;
 static uint32_t   s_last_ms;
 static uint32_t   s_checks;
 static uint32_t   s_alerts;
+static bool       s_stack_warned;
 
 static void sample(counters_t *c)
 {
@@ -68,6 +71,21 @@ void monitor_poll(uint32_t now_ms)
     check(cur.dma_errors, s_prev.dma_errors, EV_DMA_ERROR);
     check(cur.timer_late, s_prev.timer_late, EV_TIMER_LATE);
     s_prev = cur;
+
+    uint32_t loop_max = perf_take_loop_max_us();
+    if (loop_max >= MONITOR_LOOP_STALL_US) {
+        eventlog_add(EV_LOOP_STALL, loop_max);
+        s_alerts++;
+    }
+
+    if (!s_stack_warned) {
+        uint32_t peak = memstat_stack_peak();
+        if (peak * 100U >= memstat_stack_usable() * MONITOR_STACK_WARN_PCT) {
+            eventlog_add(EV_STACK_HIGH, peak);
+            s_alerts++;
+            s_stack_warned = true;
+        }
+    }
 }
 
 uint32_t monitor_checks(void)

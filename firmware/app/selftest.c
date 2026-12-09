@@ -270,6 +270,14 @@ static void test_diag_commands(void)
     CHECK(run_captured("fault test segv") == CLI_ERR_ARG);
     CHECK(run_captured("system uptime") == CLI_OK);
     CHECK(strstr(s_cap, "Uptime ") != NULL);
+    CHECK(run_captured("mem read 0x08000001") == CLI_ERR_ARG);      /* unaligned */
+    CHECK(run_captured("mem read 0x40004400") == CLI_ERR_ARG);      /* peripheral */
+    CHECK(run_captured("mem read 0x2001F000") == CLI_ERR_ARG);      /* stack guard */
+    CHECK(run_captured("mem read 0x0807FFFC 2") == CLI_ERR_ARG);    /* runs off flash */
+    CHECK(run_captured("mem read 0x08000000 65") == CLI_ERR_ARG);
+    CHECK(run_captured("mem read 0x08000000 1") == CLI_OK);
+    CHECK(strstr(s_cap, "08000000: 20020000") != NULL);             /* initial MSP */
+    CHECK(run_captured("fault test stack now") == CLI_ERR_ARGC);
 
     (void)cli_set_output(prev);
 }

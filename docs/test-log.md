@@ -82,10 +82,32 @@ All rows run by `tools/diag_check.py COM3` (29/29) unless noted.
 | 2026-12-08 | `debug selftest` | all pass | PASS | 121/121 |
 | 2026-12-08 | Module 3 stress test (regression) | irq/dma 6/6 | PASS | poll 0/6 (3 ORE), irq 1662 IRQs, dma 22 |
 
+## Module 6: memory, performance, fault diagnostics
+
+All rows run by `tools/diag_check.py COM3` (39/39) unless noted.
+
+| Date | Test | Expected | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-09 | `mem info` stack watermark | 0 < peak < usable | PASS | peak 876 / 3840 B after full script |
+| 2026-12-09 | MPU stack guard | armed | PASS | 256 B at 0x2001F000 |
+| 2026-12-09 | `mem read 0x08000000` | vector table | PASS | 20020000 = initial MSP |
+| 2026-12-09 | `mem read` guard / peripheral / unaligned | ERR 3 | PASS | |
+| 2026-12-09 | CPU load idle, DMA mode | low | PASS | 0.4 – 0.8 %, ~1100 wake-ups/s |
+| 2026-12-09 | CPU load, POLL mode | 100 % | PASS | loop never sleeps |
+| 2026-12-09 | Burst 6x70 B, irq/dma, loop sleeping | 6/6, no ORE | PASS | manual run |
+| 2026-12-09 | TIM6 IRQ latency at 1 kHz | < 2 us | PASS | 177 – 355 ns, handler max 128 cycles |
+| 2026-12-09 | `perf bench` | ART off slower | PASS | memcpy 2 KB 12333 vs 32832 cycles; HW CRC 25x software |
+| 2026-12-09 | `fault test stack` | MemManage, guard hit | PASS | MSTKERR + DACCVIOL, MMFAR 0x2001F0F8, log intact after reset |
+| 2026-12-09 | Module 5 fault tests (regression) | as before | PASS | all 6 plus context line |
+| 2026-12-09 | Call stack of `fault test div0` | callers listed | PASS | fault_test, cli_execute, main, Reset_Handler (+1 stale entry) |
+| 2026-12-09 | `debug selftest` | all pass | PASS | 129/129 |
+| 2026-12-09 | Module 3 stress test (regression) | irq/dma 6/6 | PASS | poll 0/6 (3 ORE), irq 1692 IRQs, dma 22 |
+
 ## Issues found
 
 | # | Symptom | Root cause | Fix | Commit |
 |---|---|---|---|---|
+| 4 | Stack overflow report printed garbage registers ("PC 0x5FA97515", "IRQ 492") | On MSTKERR the core never wrote the exception frame; the words at SP were old RAM | Check CFSR MSTKERR/STKERR: mark the frame as lost and print "not available" instead of registers | Module 6 |
 | 3 | `log save` reported 2 ms, and uptime fell ~0.85 s behind per save. The command echo was split around the save | Sector erase stalls all flash reads (~845 ms), including the SysTick handler and the serial interrupts | Measure the real time with TIM2 and add the missed ms back (`systick_add_ms`); `serial_flush()` before erasing | Module 5 |
 | 2 | Stress test showed 0/6 lines in every mode after the CLI change | Burst lines were no longer echoed (unknown command, ERR 1) | Burst now sends `debug echo <line>` and checks for `[line]` | Module 4 |
 | 1 | Stress script got no stats back in poll mode | Not a firmware bug: with loopdelay 20 in poll mode the firmware reads 1 byte per pass, so the script's follow-up commands were themselves overrun | Script now sends Ctrl-C and types recovery commands slowly | Module 3 |

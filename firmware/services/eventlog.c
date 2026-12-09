@@ -62,6 +62,8 @@ static const ev_desc_t k_desc[EV_COUNT] = {
     [EV_BUTTON]        = { "button",        "board",  EV_LVL_INFO  },
     [EV_GPIO_WRITE]    = { "gpio_write",    "gpio",   EV_LVL_INFO  },
     [EV_GPIO_MODE]     = { "gpio_mode",     "gpio",   EV_LVL_INFO  },
+    [EV_STACK_HIGH]    = { "stack_high",    "memory", EV_LVL_WARN  },
+    [EV_LOOP_STALL]    = { "loop_stall",    "perf",   EV_LVL_WARN  },
 };
 
 static bool ram_log_valid(void)

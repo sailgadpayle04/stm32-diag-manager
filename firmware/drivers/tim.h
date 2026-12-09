@@ -32,6 +32,12 @@ typedef struct {
     uint32_t period_min_us;     /* measured interval between interrupts */
     uint32_t period_max_us;
     uint32_t late_ticks;        /* intervals > 1.5 x nominal */
+    /* Interrupt latency: TIM6 counter value when the handler starts, i.e.
+       timer ticks since the update event. One tick = (PSC+1) timer clocks. */
+    uint32_t latency_min_ns;
+    uint32_t latency_max_ns;
+    uint32_t latency_res_ns;    /* resolution at the current PSC */
+    uint32_t isr_max_cycles;    /* longest handler run (DWT) */
 } tim6_status_t;
 
 typedef void (*tim6_callback_t)(void);

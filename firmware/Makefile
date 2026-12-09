@@ -30,6 +30,7 @@ SRCS := \
 	drivers/tim.c \
 	drivers/flash.c \
 	drivers/crc.c \
+	drivers/mpu.c \
 	bsp/board.c \
 	comm/ringbuf.c \
 	comm/serial.c \
@@ -39,6 +40,8 @@ SRCS := \
 	services/eventlog.c \
 	services/monitor.c \
 	services/fault.c \
+	services/memstat.c \
+	services/perf.c \
 	app/console.c \
 	app/led_ctrl.c \
 	app/cmd_board.c \
@@ -49,6 +52,8 @@ SRCS := \
 	app/cmd_timer.c \
 	app/cmd_log.c \
 	app/cmd_fault.c \
+	app/cmd_mem.c \
+	app/cmd_perf.c \
 	app/selftest.c \
 	app/main.c
 

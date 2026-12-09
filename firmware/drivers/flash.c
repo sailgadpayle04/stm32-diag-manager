@@ -136,3 +136,23 @@ const char *flash_status_str(flash_status_t st)
     default:               return "?";
     }
 }
+
+void flash_art_enable(bool on)
+{
+    const uint32_t art = FLASH_ACR_PRFTEN | FLASH_ACR_ICEN | FLASH_ACR_DCEN;
+    if (on) {
+        FLASH->ACR &= ~art;
+        FLASH->ACR |= FLASH_ACR_ICRST | FLASH_ACR_DCRST;
+        FLASH->ACR &= ~(FLASH_ACR_ICRST | FLASH_ACR_DCRST);
+        FLASH->ACR |= art;
+    } else {
+        FLASH->ACR &= ~art;
+    }
+    __DSB();
+    __ISB();
+}
+
+bool flash_art_enabled(void)
+{
+    return (FLASH->ACR & FLASH_ACR_ICEN) != 0U;
+}

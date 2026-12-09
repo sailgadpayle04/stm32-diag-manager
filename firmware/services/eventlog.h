@@ -46,6 +46,8 @@ typedef enum {
     EV_BUTTON,              /* value: new blink period */
     EV_GPIO_WRITE,          /* value: (port << 8) | (pin << 1) | level */
     EV_GPIO_MODE,           /* value: (port << 8) | (pin << 2) | mode */
+    EV_STACK_HIGH,          /* value: stack peak in bytes */
+    EV_LOOP_STALL,          /* value: longest main loop pass in us */
     EV_COUNT
 } ev_code_t;
 

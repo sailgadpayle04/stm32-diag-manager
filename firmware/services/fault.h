@@ -32,7 +32,16 @@ typedef struct {
     uint32_t boot;              /* boot count at the fault */
     uint32_t reported;          /* boot report already printed */
     uint32_t count;             /* faults since power-on */
+    uint32_t flags;             /* FAULT_FLAG_* */
+    uint32_t bt_count;
+    uint32_t bt[8];             /* candidate return addresses, innermost first */
+    uint8_t  bt_rep[8];         /* extra consecutive repeats (recursion) */
 } fault_record_t;
+
+#define FAULT_FLAG_SP_INVALID   (1UL << 0)  /* frame not in SRAM: regs not read */
+#define FAULT_FLAG_STACK_OVF    (1UL << 1)  /* SP in/below the stack guard */
+#define FAULT_FLAG_FP_FRAME     (1UL << 2)  /* extended frame with FPU state */
+#define FAULT_FLAG_FRAME_LOST   (1UL << 3)  /* stacking failed: frame is stale RAM */
 
 typedef void (*fault_print_t)(const char *s);
 
@@ -60,6 +69,7 @@ typedef enum {
     FAULT_TEST_BUS,
     FAULT_TEST_NULL,
     FAULT_TEST_HARD,
+    FAULT_TEST_STACK,
     FAULT_TEST_COUNT
 } fault_test_t;
 

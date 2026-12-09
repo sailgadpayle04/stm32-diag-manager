@@ -4,7 +4,7 @@
  * There is no file system. These exist so newlib links cleanly; the stdio
  * functions we actually use (vsnprintf) never reach them. _sbrk is the only
  * real one: it grows the heap from 'end' (after .bss) and refuses to cross
- * into the region reserved for the main stack.
+ * _stack_limit, the bottom of the region reserved for the main stack.
  */
 
 #include <errno.h>
@@ -13,8 +13,7 @@
 #include <sys/stat.h>
 
 extern uint8_t end;              /* start of heap, from linker script */
-extern uint8_t _estack;          /* top of RAM */
-extern uint8_t _Min_Stack_Size;  /* linker symbol: its *address* is the value */
+extern uint8_t _stack_limit;     /* bottom of the stack reservation */
 
 /* Prototypes keep -Wmissing-prototypes quiet; newlib calls these by name. */
 void *_sbrk(ptrdiff_t incr);
@@ -29,7 +28,7 @@ static uint8_t *s_heap_end;
 
 void *_sbrk(ptrdiff_t incr)
 {
-    const uint8_t *limit = &_estack - (uint32_t)&_Min_Stack_Size;
+    const uint8_t *limit = &_stack_limit;
 
     if (s_heap_end == NULL) {
         s_heap_end = &end;

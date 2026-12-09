@@ -1,0 +1,74 @@
+/* Performance commands: CPU load, loop/command timing, interrupt latency,
+   benchmarks. */
+
+#include "commands.h"
+
+#include "cli.h"
+#include "perf.h"
+#include "tim.h"
+
+static cli_status_t perf_status(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    perf_stats_t s;
+    perf_get(&s);
+
+    if (s.windows == 0U) {
+        cli_puts("CPU load    (first 1 s window not complete yet)\r\n");
+    } else {
+        cli_printf("CPU load    %lu.%lu %% (min %lu.%lu, max %lu.%lu, %lu windows of 1 s)%s\r\n",
+                   (unsigned long)(s.load_permille / 10U), (unsigned long)(s.load_permille % 10U),
+                   (unsigned long)(s.load_min / 10U), (unsigned long)(s.load_min % 10U),
+                   (unsigned long)(s.load_max / 10U), (unsigned long)(s.load_max % 10U),
+                   (unsigned long)s.windows,
+                   s.sleeping ? "" : "\r\n            loop does not sleep in this mode (poll / loop delay)");
+    }
+    cli_printf("Main loop   %lu passes/s, longest busy pass %lu us\r\n",
+               (unsigned long)s.loop_rate, (unsigned long)s.loop_max_us);
+    if (s.max_cmd[0] != '\0') {
+        cli_printf("Slowest cmd %lu us  '%s'\r\n", (unsigned long)s.max_cmd_us, s.max_cmd);
+    }
+    if (s.last_cmd[0] != '\0') {
+        cli_printf("Last cmd    %lu us, %lu cycles  '%s'\r\n", (unsigned long)s.last_cmd_us,
+                   (unsigned long)s.last_cmd_cycles, s.last_cmd);
+    }
+
+    tim6_status_t t;
+    tim6_get_status(&t);
+    if (t.running && t.ticks > 0U) {
+        cli_printf("TIM6 IRQ    latency %lu..%lu ns (resolution %lu ns), handler max %lu cycles\r\n",
+                   (unsigned long)t.latency_min_ns, (unsigned long)t.latency_max_ns,
+                   (unsigned long)t.latency_res_ns, (unsigned long)t.isr_max_cycles);
+    }
+    return CLI_OK;
+}
+
+static cli_status_t perf_reset_cmd(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    perf_reset();
+    tim6_reset_stats();
+    cli_puts("performance statistics cleared\r\n");
+    return CLI_OK;
+}
+
+static cli_status_t perf_bench_cmd(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    perf_bench(cli_puts);
+    return CLI_OK;
+}
+
+static const cli_cmd_t k_cmds[] = {
+    { "perf status", "", "CPU load, loop and command timing, IRQ latency", 0U, 0U, perf_status },
+    { "perf reset",  "", "clear performance statistics",                 0U, 0U, perf_reset_cmd },
+    { "perf bench",  "", "benchmarks with flash ART cache on/off",        0U, 0U, perf_bench_cmd },
+};
+
+void cmd_perf_register(void)
+{
+    (void)cli_register(k_cmds, sizeof k_cmds / sizeof k_cmds[0]);
+}

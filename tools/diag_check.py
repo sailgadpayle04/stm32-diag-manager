@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Hardware check for the diagnostic services (Module 5).
+"""Hardware check for the diagnostic services (Modules 5 and 6).
 
 Runs a fixed sequence of commands on the board and checks the replies:
   * system info / uptime, gpio, timer commands
   * event log: entries survive 'system reset', save to flash, read back
   * the health monitor logs UART overruns (provoked in POLL mode)
+  * memory and performance monitoring: stack watermark and MPU guard,
+    CPU load from WFI sleep time, IRQ latency, benchmarks
   * every 'fault test' type: the board resets, prints the fault decode on
-    boot and logs a 'fault' event
+    boot and logs a 'fault' event; 'stack' must be caught by the MPU guard
 
     python tools/diag_check.py COM3            # everything
     python tools/diag_check.py COM3 --no-faults
@@ -29,6 +31,7 @@ FAULTS = {
     "bus":       ("BusFault",   "PRECISERR"),
     "null":      ("UsageFault", "INVSTATE"),
     "hard":      ("HardFault",  "FORCED"),
+    "stack":     ("MemManage",  "STACK OVERFLOW"),
 }
 
 results: list[tuple[str, bool, str]] = []
@@ -123,6 +126,39 @@ def main() -> int:
         out = cmd(port, "log saved")
         check("log saved CRC ok", "CRC 0x" in out and "ok" in out and "uart_overrun" in out)
 
+        # Memory and performance (Module 6)
+        out = cmd(port, "mem info")
+        m = re.search(r"(\d+) usable, peak (\d+)", out)
+        check("stack watermark", bool(m) and 0 < int(m.group(2)) < int(m.group(1)),
+              m.group(0) if m else out[:60])
+        check("stack guard armed", "MPU no-access: armed" in out)
+        check("mem read vector table", "08000000: 20020000" in cmd(port, "mem read 0x08000000 2"))
+        check("mem read guard refused", "ERR 3" in cmd(port, "mem read 0x2001F000"))
+        check("mem read peripheral refused", "ERR 3" in cmd(port, "mem read 0x40004400"))
+
+        cmd(port, "serial mode dma")
+        cmd(port, "timer start 1000")
+        cmd(port, "perf reset")
+        time.sleep(3.2)
+        out = cmd(port, "perf status")
+        m = re.search(r"CPU load\s+(\d+)\.(\d) %", out)
+        load = int(m.group(1)) + int(m.group(2)) / 10 if m else -1
+        check("cpu load idle (dma)", 0 <= load < 10, f"{load} %")
+        m = re.search(r"latency (\d+)\.\.(\d+) ns", out)
+        check("tim6 irq latency", bool(m) and int(m.group(2)) < 2000, m.group(0) if m else "")
+        cmd(port, "serial mode poll")
+        time.sleep(2.2)
+        out = cmd(port, "perf status", char_gap_s=0.01)
+        m = re.search(r"CPU load\s+(\d+)\.(\d) %", out)
+        check("cpu load busy (poll)", bool(m) and int(m.group(1)) >= 99, m.group(0) if m else "")
+        cmd(port, "serial mode irq", char_gap_s=0.01)
+        cmd(port, "timer start 100")
+
+        out = cmd(port, "perf bench", quiet_s=1.0)
+        m = re.search(r"memcpy 2 KB\s+(\d+)\s+(\d+)", out)
+        check("perf bench ART speed-up", bool(m) and int(m.group(2)) > int(m.group(1)),
+              f"memcpy {m.group(1)} vs {m.group(2)} cycles" if m else "")
+
         # Faults
         if not args.no_faults:
             for name, (ftype, bit) in FAULTS.items():
@@ -133,7 +169,7 @@ def main() -> int:
                 check(f"fault test {name}", ok, f"{ftype}, {bit}, PC {pc.group(1) if pc else '?'}")
             out = cmd(port, "log read 64")
             check("fault events logged", out.count(" fault ") >= len(FAULTS))
-            check("fault last", "FORCED" in cmd(port, "fault last"))
+            check("fault last", "STACK OVERFLOW" in cmd(port, "fault last"))
             m = re.search(r"Faults\s+(\d+) since power-on", cmd(port, "system info"))
             check("faults counted", bool(m) and int(m.group(1)) >= len(FAULTS),
                   m.group(0) if m else "")

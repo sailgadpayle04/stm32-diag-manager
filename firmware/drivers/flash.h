@@ -15,6 +15,7 @@
  * erase takes around a second, during which interrupts are delayed too.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum {
@@ -33,5 +34,10 @@ typedef enum {
 flash_status_t flash_erase_sector(uint32_t sector);
 flash_status_t flash_program(uint32_t addr, const uint32_t *words, uint32_t count);
 const char    *flash_status_str(flash_status_t st);
+
+/* ART accelerator (prefetch + instruction/data cache) on or off. Turning it
+   on resets the caches first so no stale lines are used. */
+void           flash_art_enable(bool on);
+bool           flash_art_enabled(void);
 
 #endif /* FLASH_H */
