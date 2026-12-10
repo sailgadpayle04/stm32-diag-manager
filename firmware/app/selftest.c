@@ -278,6 +278,25 @@ static void test_diag_commands(void)
     CHECK(run_captured("mem read 0x08000000 1") == CLI_OK);
     CHECK(strstr(s_cap, "08000000: 20020000") != NULL);             /* initial MSP */
     CHECK(run_captured("fault test stack now") == CLI_ERR_ARGC);
+    CHECK(run_captured("telemetry start 50") == CLI_ERR_ARG);
+    CHECK(run_captured("sim inject fire") == CLI_ERR_ARG);
+    CHECK(run_captured("telemetry once") == CLI_OK);
+    CHECK(strncmp(s_cap, "$TLM,1,", 7U) == 0);
+    {
+        /* Recompute the checksum the way the PC does. */
+        const char *star = strchr(s_cap, '*');
+        uint8_t cs = 0U;
+        for (const char *p = s_cap + 1; star != NULL && p < star; p++) {
+            cs ^= (uint8_t)*p;
+        }
+        char hex[5] = { '0', 'x', '?', '?', '\0' };
+        uint32_t sent = 0U;
+        if (star != NULL) {
+            hex[2] = star[1];
+            hex[3] = star[2];
+        }
+        CHECK(star != NULL && cli_parse_u32(hex, 0U, 255U, &sent) && sent == cs);
+    }
 
     (void)cli_set_output(prev);
 }

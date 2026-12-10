@@ -214,3 +214,8 @@ bool console_poll_line(const char **line)
 
     return false;
 }
+
+bool console_line_empty(void)
+{
+    return s_len == 0U && s_esc == ESC_IDLE;
+}

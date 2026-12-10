@@ -103,10 +103,27 @@ All rows run by `tools/diag_check.py COM3` (39/39) unless noted.
 | 2026-12-09 | `debug selftest` | all pass | PASS | 129/129 |
 | 2026-12-09 | Module 3 stress test (regression) | irq/dma 6/6 | PASS | poll 0/6 (3 ORE), irq 1692 IRQs, dma 22 |
 
+## Module 7: PC monitoring application
+
+| Date | Test | Expected | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-10 | `sim status` vibration | 50/sqrt(2) = 35.4 mg | PASS | 35-36 mg, 100 samples/s |
+| 2026-12-10 | `sim inject vib` | 8x, alarm event | PASS | 283 mg, `sim_vib_high` logged once |
+| 2026-12-10 | `telemetry start 500` | $TLM lines, valid checksum | PASS | printed over prompt, prompt restored |
+| 2026-12-10 | Host unit tests | all pass | PASS | 19 tests (parser + link with fake board) |
+| 2026-12-10 | 270 commands in 6 s during 200 ms telemetry | replies intact | PASS | 32/32 records, 0 bad, 0 gaps |
+| 2026-12-10 | `stm32mon cmd` with ERR reply | exit code 1 | PASS | |
+| 2026-12-10 | `stm32mon record` 4 s | CSV rows | PASS | 21 rows, 0 bad |
+| 2026-12-10 | Dashboard with injected faults | charts, tiles, log refresh | PASS | screenshot in docs/images |
+| 2026-12-10 | TIM6 handler max after fix | small | PASS | 4345 -> 606 cycles |
+| 2026-12-10 | `debug selftest` | all pass | PASS | 134/134 |
+| 2026-12-10 | diag_check + serial stress (regression) | unchanged | PASS | 39/39; irq 1681 IRQs, dma 22 |
+
 ## Issues found
 
 | # | Symptom | Root cause | Fix | Commit |
 |---|---|---|---|---|
+| 5 | TIM6 handler max rose from 128 to 4345 cycles after a few minutes | `sinf(2*pi*10*t)` with t = seconds since boot: large arguments need costly range reduction | Take t modulo the signal period (606 cycles) | Module 7 |
 | 4 | Stack overflow report printed garbage registers ("PC 0x5FA97515", "IRQ 492") | On MSTKERR the core never wrote the exception frame; the words at SP were old RAM | Check CFSR MSTKERR/STKERR: mark the frame as lost and print "not available" instead of registers | Module 6 |
 | 3 | `log save` reported 2 ms, and uptime fell ~0.85 s behind per save. The command echo was split around the save | Sector erase stalls all flash reads (~845 ms), including the SysTick handler and the serial interrupts | Measure the real time with TIM2 and add the missed ms back (`systick_add_ms`); `serial_flush()` before erasing | Module 5 |
 | 2 | Stress test showed 0/6 lines in every mode after the CLI change | Burst lines were no longer echoed (unknown command, ERR 1) | Burst now sends `debug echo <line>` and checks for `[line]` | Module 4 |

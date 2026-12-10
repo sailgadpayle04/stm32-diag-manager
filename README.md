@@ -24,7 +24,7 @@ data shown later is generated in firmware and labelled as simulated.
 | 4 | CLI engine: tokenizer, table dispatcher, argument validation, history | verified on hardware |
 | 5 | Diagnostic services: system info, uptime, GPIO, timers, event log (RAM + flash), fault capture | verified on hardware |
 | 6 | Stack watermark + MPU guard, CPU load, IRQ latency, benchmarks, fault context and call stack | verified on hardware |
-| 7 | Python monitoring application | – |
+| 7 | Telemetry protocol, simulated sensors, Python link library + Tk dashboard | verified on hardware |
 | 8 | FreeRTOS integration | – |
 
 ## Layout
@@ -44,7 +44,8 @@ firmware/
   STM32F446RETX_FLASH.ld
   .project / .cproject   STM32CubeIDE project (Debug + Release)
   Makefile               same build from the command line / CI
-tools/        Python host scripts (serial terminal, stress test, diagnostics check)
+host/         PC monitor: protocol library, Tk dashboard, CSV recorder, tests
+tools/        Python test scripts (serial terminal, stress test, diagnostics check)
 docs/         module notes, register tables, build guide, test log
 ```
 
@@ -68,7 +69,7 @@ python tools/serial_term.py COM5
 ```
 
 ```
-STM32 DEVICE MANAGER v0.6.0
+STM32 DEVICE MANAGER v0.7.0
 Build: Dec  9 2026 22:43:19
 Reset cause: software (RCC_CSR flags 0x14000000)
 Boot #2, RAM log kept from previous run
@@ -80,6 +81,19 @@ STM32>
 See [docs/build-and-flash.md](docs/build-and-flash.md) for toolchain setup
 and the STM32CubeIDE import steps.
 
+**PC dashboard** (needs only `pyserial`):
+
+```bash
+cd host
+python -m stm32mon dashboard
+```
+
+![dashboard](docs/images/dashboard.png)
+
+Temperature, pressure and vibration in the dashboard are **simulated** in
+firmware (no sensors are fitted) and labelled as such; CPU load, stack,
+timing and error counters are real measurements.
+
 ## Documentation
 
 - [Module 1: hardware initialization](docs/01-hardware-init.md)
@@ -88,4 +102,6 @@ and the STM32CubeIDE import steps.
 - [Module 4: command-line interface](docs/04-cli.md)
 - [Module 5: diagnostic services](docs/05-diagnostics.md)
 - [Module 6: memory, performance and fault diagnostics](docs/06-memory-performance.md)
+- [Module 7: PC monitoring application](docs/07-pc-monitor.md)
+- [Communication protocol](docs/protocol.md)
 - [Test log](docs/test-log.md)

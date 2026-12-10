@@ -20,4 +20,7 @@ void console_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
    history (last 8 lines). */
 bool console_poll_line(const char **line);
 
+/* True when no partial input line is being edited. */
+bool console_line_empty(void);
+
 #endif /* CONSOLE_H */

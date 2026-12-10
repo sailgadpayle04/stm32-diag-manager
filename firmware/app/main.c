@@ -1,7 +1,7 @@
 /*
  * STM32 Embedded Diagnostic & Management System
  *
- * Stage: Module 6 - memory and performance monitoring (bare-metal superloop)
+ * Stage: Module 7 - telemetry for the PC monitor (bare-metal superloop)
  *
  * main() only brings the system up and runs the loop. Commands live in
  * app/cmd_*.c and are dispatched by the CLI engine in cli/.
@@ -23,8 +23,10 @@
 #include "perf.h"
 #include "rcc.h"
 #include "serial.h"
+#include "simsensor.h"
 #include "sysinfo.h"
 #include "systick.h"
+#include "telemetry.h"
 #include "tim.h"
 #include "version.h"
 
@@ -77,6 +79,7 @@ int main(void)
     console_init(CONSOLE_BAUD);
     tim2_us_init();
     perf_init();                            /* DWT, before TIM6 uses it */
+    sim_init();                             /* TIM6 callback: vibration sampling */
     (void)tim6_start(TIM6_DEFAULT_HZ);
 
     cli_init(console_write);
@@ -90,6 +93,7 @@ int main(void)
     cmd_fault_register();
     cmd_mem_register();
     cmd_perf_register();
+    cmd_monitor_register();
 
     eventlog_add(EV_BOOT, sysinfo_boot_count());
     eventlog_add(EV_RESET_CAUSE, reset_flags);
@@ -113,6 +117,7 @@ int main(void)
             console_printf("\r\n[B1] blink period %lu ms\r\n" PROMPT, (unsigned long)period);
         }
         led_ctrl_poll(now);
+        sim_poll(now);
         monitor_poll(now);
 
         const char *line;
@@ -122,6 +127,8 @@ int main(void)
             perf_cmd_end(line);
             console_puts(PROMPT);
         }
+
+        telemetry_poll(now, PROMPT);
 
         uint32_t delay = cmd_debug_loop_delay_ms();
         if (delay != 0U) {

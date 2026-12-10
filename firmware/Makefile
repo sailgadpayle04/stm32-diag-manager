@@ -42,6 +42,7 @@ SRCS := \
 	services/fault.c \
 	services/memstat.c \
 	services/perf.c \
+	services/simsensor.c \
 	app/console.c \
 	app/led_ctrl.c \
 	app/cmd_board.c \
@@ -54,6 +55,8 @@ SRCS := \
 	app/cmd_fault.c \
 	app/cmd_mem.c \
 	app/cmd_perf.c \
+	app/cmd_monitor.c \
+	app/telemetry.c \
 	app/selftest.c \
 	app/main.c
 
@@ -85,7 +88,8 @@ LDFLAGS := $(CPU) -T$(LDSCRIPT) \
 	-Wl,--gc-sections \
 	-Wl,-Map=$(BUILD)/$(TARGET).map,--cref \
 	-Wl,--print-memory-usage \
-	-Wl,--no-warn-rwx-segments
+	-Wl,--no-warn-rwx-segments \
+	-lm
 
 OBJS := $(addprefix $(BUILD)/,$(SRCS:.c=.o))
 DEPS := $(OBJS:.o=.d)
